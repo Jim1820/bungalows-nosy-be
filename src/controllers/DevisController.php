@@ -4,33 +4,22 @@ declare(strict_types=1);
 namespace Bungalows\controllers;
 
 use Bungalows\Base;
-use Bungalows\models\CapaciteModel;
-use Bungalows\models\DateModel;
+use Bungalows\models\DevisModel;
 
-/** POST /devis : enchaîne les contrôles, du plus général au plus précis, puis renvoie la vue. */
+/** POST /devis : fait contrôler la demande par DevisModel, puis renvoie la vue. */
 final class DevisController
 {
     public function devis(): void
     {
         $saisie = \demande();
-
-        // 1. Dates : si elles sont refusées, seuls ces refus s'affichent.
-        $erreurs = DateModel::verifier($saisie['arrivee'], $saisie['depart'], \jourDuFormulaire());
-
-        // 2. Durée, adulte et capacité : les refus se cumulent.
-        if ($erreurs === []) {
-            $erreurs = array_merge(
-                DateModel::verifierDuree($saisie['arrivee'], $saisie['depart']),
-                CapaciteModel::verifier(Base::ouvrir(), $saisie['id_bungalow'], $saisie['adultes'], $saisie['enfants'])
-            );
-        }
+        $erreurs = DevisModel::verifier(Base::ouvrir(), $saisie, \jourDuFormulaire());
 
         \page([
             'saisie' => $saisie,
             'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
             'message' => $erreurs
                 ? ['type' => 'erreur', 'texte' => 'Demande refusée.']
-                : ['type' => 'ok', 'texte' => 'Demande acceptable (dates, durée, adulte et capacité contrôlés).'],
+                : ['type' => 'ok', 'texte' => 'Demande acceptable : dates, durée, adulte, capacité et disponibilité contrôlées.'],
         ]);
     }
 }

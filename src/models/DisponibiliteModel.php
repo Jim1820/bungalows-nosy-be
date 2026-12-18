@@ -6,72 +6,57 @@ namespace Bungalows\models;
 use PDO;
 
 /**
- * Disponibilité d'un bungalow (R2).
+ * Étape 3 : disponibilité du bungalow (exigence R2).
  *
- * Un séjour occupe les nuits de l'arrivée (incluse) au départ (exclu).
- * Deux séjours [a1, d1) et [a2, d2) ont au moins une nuit en commun
- * si et seulement si : a1 < d2 ET a2 < d1.
- * Les comparaisons strictes rendent compatibles un départ et une arrivée le même jour.
+ * Deux séjours se chevauchent s'ils ont au moins une nuit en commun, c'est-à-dire si
+ *     arrivée1 < départ2   ET   arrivée2 < départ1
+ * (comparaisons strictes : un départ le jour J et une arrivée le jour J ne se chevauchent pas).
+ * Seules les réservations CONFIRMEE comptent. Une fermeture bloque comme une réservation
+ * (début inclus, fin exclue).
  */
 final class DisponibiliteModel
 {
     /**
-     * Compte les conflits d'une période avec les réservations CONFIRMEE et les fermetures,
-     * en une seule requête SQL à paramètres liés.
-     *
-     * @param int|null $ignorerReservation id d'une réservation à ne pas compter (modification d'un séjour existant)
-     * @return array{reservations: int, fermetures: int}
+     * @param int|null $ignorerReservation numéro d'une réservation à ne pas compter (utile pour modifier un séjour)
+     * @return string[] liste des refus (vide si le bungalow est libre)
      */
-    public static function conflits(PDO $db, int $idBungalow, string $arrivee, string $depart, ?int $ignorerReservation = null): array
-    {
-        $sql = "SELECT
-                    (SELECT COUNT(*) FROM reservation
-                      WHERE id_bungalow = :bungalow_r
-                        AND statut = 'CONFIRMEE'
-                        AND arrivee < :depart_r
-                        AND depart  > :arrivee_r
-                        AND (:ignorer IS NULL OR id <> :ignorer)) AS reservations,
-                    (SELECT COUNT(*) FROM fermeture
-                      WHERE id_bungalow = :bungalow_f
-                        AND debut < :depart_f
-                        AND fin   > :arrivee_f) AS fermetures";
-        $st = $db->prepare($sql);
-        $st->bindValue(':bungalow_r', $idBungalow, PDO::PARAM_INT);
-        $st->bindValue(':bungalow_f', $idBungalow, PDO::PARAM_INT);
-        $st->bindValue(':arrivee_r', $arrivee);
-        $st->bindValue(':arrivee_f', $arrivee);
-        $st->bindValue(':depart_r', $depart);
-        $st->bindValue(':depart_f', $depart);
-        $st->bindValue(':ignorer', $ignorerReservation, $ignorerReservation === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
-        $st->execute();
-        $ligne = $st->fetch();
-
-        return ['reservations' => (int) $ligne['reservations'], 'fermetures' => (int) $ligne['fermetures']];
-    }
-
-    /** Vrai si aucune réservation confirmée ni fermeture ne touche une nuit du séjour. */
-    public static function estLibre(PDO $db, int $idBungalow, string $arrivee, string $depart, ?int $ignorerReservation = null): bool
-    {
-        $c = self::conflits($db, $idBungalow, $arrivee, $depart, $ignorerReservation);
-        return $c['reservations'] + $c['fermetures'] === 0;
-    }
-
-    /**
-     * Textes de refus (liste vide si le séjour est disponible), à afficher dans la page.
-     * À appeler seulement si les dates sont valides (R1) : voir tp-etudiant.md, section 2.4.
-     *
-     * @return string[]
-     */
-    public static function refus(PDO $db, int $idBungalow, string $arrivee, string $depart, ?int $ignorerReservation = null): array
-    {
-        $c = self::conflits($db, $idBungalow, $arrivee, $depart, $ignorerReservation);
+    public static function verifier(
+        PDO $db,
+        int $idBungalow,
+        string $arrivee,
+        string $depart,
+        ?int $ignorerReservation = null
+    ): array {
         $erreurs = [];
-        if ($c['reservations'] > 0) {
-            $erreurs[] = 'Bungalow occupé : une réservation confirmée couvre au moins une nuit de ce séjour.';
+
+        // Réservations en conflit : UNE requête qui compte, paramètres liés.
+        $sql = "SELECT COUNT(*) FROM reservation
+                WHERE id_bungalow = :bungalow AND statut = 'CONFIRMEE'
+                  AND arrivee < :depart AND depart > :arrivee";
+        $parametres = [':bungalow' => $idBungalow, ':depart' => $depart, ':arrivee' => $arrivee];
+        if ($ignorerReservation !== null) {
+            $sql .= ' AND id <> :ignorer';
+            $parametres[':ignorer'] = $ignorerReservation;
         }
-        if ($c['fermetures'] > 0) {
-            $erreurs[] = 'Bungalow fermé : une période de fermeture couvre au moins une nuit de ce séjour.';
+        $requete = $db->prepare($sql);
+        $requete->execute($parametres);
+        $conflits = (int) $requete->fetchColumn();
+        if ($conflits > 0) {
+            $erreurs[] = "Bungalow occupé : $conflits réservation(s) confirmée(s) occupent déjà au moins une de ces nuits.";
         }
+
+        // Fermetures en conflit : mêmes bornes.
+        $requete = $db->prepare(
+            'SELECT debut, fin, motif FROM fermeture
+             WHERE id_bungalow = :bungalow AND debut < :depart AND fin > :arrivee
+             ORDER BY debut'
+        );
+        $requete->execute([':bungalow' => $idBungalow, ':depart' => $depart, ':arrivee' => $arrivee]);
+        foreach ($requete->fetchAll() as $fermeture) {
+            $motif = $fermeture['motif'] ?? 'sans motif';
+            $erreurs[] = "Bungalow indisponible : fermeture du {$fermeture['debut']} au {$fermeture['fin']} ($motif).";
+        }
+
         return $erreurs;
     }
 }
