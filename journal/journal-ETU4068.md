@@ -22,6 +22,11 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 3 | 18/12 | 1 | Prise en compte des fermetures dans la même requête | b07d5cc04e4db49e5af099365c3ed1bc2aced462 | Vanille 2→4 mars : refus ; 27 février→1er mars : accepté ; 8→10 mars : accepté | Mêmes bornes que les réservations : `debut` inclus, `fin` exclu |
 | 4 | 18/12 | 1 | Paramètre optionnel pour ignorer une réservation précise | b07d5cc04e4db49e5af099365c3ed1bc2aced462 | Ylang 14→16 janvier en ignorant Rasoa : accepté ; 13→15 janvier en ignorant Rasoa : refus (Rakoto bloque encore) | Prévu pour la modification d'un séjour existant (tp-etudiant.md, niveau 1, point 3) |
 | 5 | 18/12 | 1 | Textes de refus (`refus`) et script de tests `tests/disponibilite.php` | b07d5cc04e4db49e5af099365c3ed1bc2aced462 | `php tests/Disponibilite.php` : 23 vérifications, 0 échec | Texte distinct pour réservation et fermeture, les deux peuvent s'afficher ensemble (section 2.4) |
+| 6 | 18/12 | 2 | Remise de longue durée (R8) | cc7fc16 | Exemples B, F, G et A | Seuils 7 et 14 nuits testés : 6, 7, 13 et 14 nuits |
+| 7 | 18/12 | 2 | Remise de fidélité, séjours terminés en SQL (R9) | 237055d | Rakoto 2 séjours, Faly 5 séjours, courriel en majuscules | Le séjour annulé ou futur ne compte pas ; départ le jour même compté |
+| 8 | 18/12 | 2 | Non-cumul des remises (R10) | 4d2837d | Exemples C, D, D2 et E | À égalité, la longue durée l'emporte ; fidélité absente en haute saison (E) |
+| 9 | 18/12 | 2 | Taxe de séjour (R11) | 61be1d7 | Exemples F et H | Plafond de 7 nuits : 28 000 Ar pour 14 nuits ; enfants exonérés (D) |
+| 10 | 18/12 | 2 | Acompte (R12) | 2fbd53c | Exemples A, G et H | Arrondi au millier supérieur ; net entier si l'arrivée est dans moins de 7 jours |
 
 ## Relectures croisées
 
