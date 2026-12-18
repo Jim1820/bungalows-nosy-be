@@ -6,7 +6,7 @@ namespace Bungalows\models;
 use PDO;
 
 /**
- * Remises (R8 à R10). Tous les montants sont des entiers en ariary.
+ * Remises et taxe de séjour (R8 à R11). Tous les montants sont des entiers en ariary.
  *
  * Entrée commune avec la personne A : la liste des nuits, une ligne par nuit :
  *   ['nuit' => '2027-02-04', 'prix' => 180000, 'haute' => false]
@@ -15,6 +15,9 @@ use PDO;
  */
 final class FacturationModel
 {
+    private const TAXE_PAR_ADULTE_ET_NUIT = 2000;
+    private const NUITS_TAXEES_MAX = 7;
+
     /** Pourcentage arrondi à l'ariary le plus proche (0,5 vers le haut), sans nombre à virgule. */
     public static function pourcentage(int $montant, int $pourcentage): int
     {
@@ -74,14 +77,20 @@ final class FacturationModel
         return ['type' => 'fidélité', 'pourcentage' => $pctFidelite];
     }
 
+    /** R11 : 2 000 Ar par adulte et par nuit, sur les 7 premières nuits. Jamais remisée. */
+    public static function taxe(int $adultes, int $nbNuits): int
+    {
+        return self::TAXE_PAR_ADULTE_ET_NUIT * $adultes * min($nbNuits, self::NUITS_TAXEES_MAX);
+    }
+
     /**
-     * Calcul à partir des nuits : sous-total, remise (R8 à R10) et net.
+     * Calcul à partir des nuits : sous-total, remise (R8 à R10), net, taxe (R11) et total.
      *
      * @param array<int, array{nuit: string, prix: int, haute: bool}> $nuits
      * @return array{nb_nuits: int, sous_total: int, remise_type: string, remise_pct: int, remise: int,
-     *               net: int, sejours_termines: int}
+     *               net: int, taxe: int, total: int, sejours_termines: int}
      */
-    public static function calculer(PDO $db, array $nuits, string $email, string $jour): array
+    public static function calculer(PDO $db, array $nuits, int $adultes, string $email, string $jour): array
     {
         $nbNuits = count($nuits);
         $sousTotal = array_sum(array_column($nuits, 'prix'));
@@ -93,6 +102,8 @@ final class FacturationModel
             self::pourcentageFidelite($termines, $hauteSaison)
         );
         $montantRemise = self::pourcentage($sousTotal, $remise['pourcentage']);
+        $net = $sousTotal - $montantRemise;
+        $taxe = self::taxe($adultes, $nbNuits);
 
         return [
             'nb_nuits' => $nbNuits,
@@ -100,7 +111,9 @@ final class FacturationModel
             'remise_type' => $remise['type'],
             'remise_pct' => $remise['pourcentage'],
             'remise' => $montantRemise,
-            'net' => $sousTotal - $montantRemise,
+            'net' => $net,
+            'taxe' => $taxe,
+            'total' => $net + $taxe,
             'sejours_termines' => $termines,
         ];
     }
