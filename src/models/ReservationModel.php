@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Bungalows\models;
 
 use PDO;
+use PDOException;
 
 /**
  * Enregistrement d'une réservation (R9, R15).
@@ -41,5 +42,48 @@ final class ReservationModel
             ':cree_le' => $jour,
         ]);
         return (int) $db->lastInsertId();
+    }
+
+    /**
+     * R15 : vérifie la disponibilité et enregistre dans UNE transaction verrouillée dès le début.
+     * BEGIN IMMEDIATE prend le verrou d'écriture avant la vérification : un second client attend
+     * ou est refusé, il ne peut pas s'intercaler entre la vérification et l'insertion.
+     * La transaction est fermée dans tous les cas : COMMIT en cas de succès, ROLLBACK sinon
+     * (refus ou exception, qui est alors relancée).
+     *
+     * @return array{ok: bool, id: int|null, erreurs: string[]}
+     */
+    public static function reserver(PDO $db, array $saisie, array $devis, string $jour): array
+    {
+        try {
+            $db->exec('BEGIN IMMEDIATE');
+        } catch (PDOException $e) {
+            if (self::estVerrou($e)) {
+                return ['ok' => false, 'id' => null, 'erreurs' => ['Un autre client est en train de réserver. Réessayez dans un instant.']];
+            }
+            throw $e;
+        }
+
+        $ouverte = true; // PDO::inTransaction() ne voit pas un BEGIN lancé avec exec() : on suit l'état nous-mêmes
+        try {
+            $erreurs = DisponibiliteModel::refus($db, $saisie['id_bungalow'], $saisie['arrivee'], $saisie['depart']);
+            if ($erreurs) {
+                return ['ok' => false, 'id' => null, 'erreurs' => $erreurs];
+            }
+            $id = self::enregistrer($db, $saisie, $devis, $jour);
+            $db->exec('COMMIT');
+            $ouverte = false;
+            return ['ok' => true, 'id' => $id, 'erreurs' => []];
+        } finally {
+            if ($ouverte) {
+                $db->exec('ROLLBACK');
+            }
+        }
+    }
+
+    /** Vrai si l'erreur vient d'une base verrouillée par une autre connexion (SQLITE_BUSY). */
+    private static function estVerrou(PDOException $e): bool
+    {
+        return stripos($e->getMessage(), 'locked') !== false || stripos($e->getMessage(), 'busy') !== false;
     }
 }

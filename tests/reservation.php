@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Jeux d'essai de la réservation, enregistrement (R9). Lancer : php tests/reservation.php
+// Jeux d'essai de la réservation, enregistrement et transaction (R9, R15). Lancer : php tests/reservation.php
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
@@ -113,6 +113,60 @@ $db = neuve();
 $egal('Courriel en majuscules : fidélité 8 % reconnue', 8, $devis['remise_pct']);
 $id = ReservationModel::enregistrer($db, $saisie, $devis, $jour);
 $egal('Courriel enregistré sans espaces autour', 'FALY@Exemple.MG', $db->query("SELECT email FROM reservation WHERE id = $id")->fetchColumn());
+
+// ---- R15 : réservation dans une transaction verrouillée ----
+
+$db = neuve();
+[$saisie, $devis] = demandeEtDevis($db, 2, 180000, 'inconnu@exemple.mg', '2027-02-10', '2027-02-13', 2, 0, $jour);
+$avant = nombre($db);
+$r1 = ReservationModel::reserver($db, $saisie, $devis, $jour);
+$egal('Première réservation acceptée', true, $r1['ok']);
+$egal('Elle retourne un numéro', true, is_int($r1['id']));
+$egal('Une ligne ajoutée', $avant + 1, nombre($db));
+$egal('Aucune transaction laissée ouverte après un succès', false, transactionOuverte($db));
+
+$r2 = ReservationModel::reserver($db, $saisie, $devis, $jour);
+$egal('Même séjour une seconde fois : refusé', false, $r2['ok']);
+$egal('Refus : texte « occupé »', true, $r2['erreurs'] !== [] && str_contains($r2['erreurs'][0], 'occupé'));
+$egal('Refus : aucune ligne ajoutée', $avant + 1, nombre($db));
+$egal('Aucune transaction laissée ouverte après un refus', false, transactionOuverte($db));
+
+[$chevauche, $devisChev] = demandeEtDevis($db, 2, 180000, 'autre@exemple.mg', '2027-02-12', '2027-02-15', 2, 0, $jour);
+$egal('Chevauchement d\'une nuit : refusé', false, ReservationModel::reserver($db, $chevauche, $devisChev, $jour)['ok']);
+
+[$suivant, $devisSuiv] = demandeEtDevis($db, 2, 180000, 'autre@exemple.mg', '2027-02-13', '2027-02-15', 2, 0, $jour);
+$egal('Arrivée le jour d\'un départ : acceptée', true, ReservationModel::reserver($db, $suivant, $devisSuiv, $jour)['ok']);
+
+$db->exec("UPDATE reservation SET statut = 'ANNULEE' WHERE id = " . (int) $r1['id']);
+$egal('Après annulation, le même séjour est de nouveau accepté', true, ReservationModel::reserver($db, $saisie, $devis, $jour)['ok']);
+
+// Fermeture et séjour d'un autre bungalow
+$db = neuve();
+[$s, $dv] = demandeEtDevis($db, 2, 180000, 'inconnu@exemple.mg', '2027-03-02', '2027-03-04', 2, 0, $jour);
+$r = ReservationModel::reserver($db, $s, $dv, $jour);
+$egal('Fermeture de la toiture : refusé', false, $r['ok']);
+$egal('Refus : texte « fermé »', true, $r['erreurs'] !== [] && str_contains($r['erreurs'][0], 'fermé'));
+[$s, $dv] = demandeEtDevis($db, 2, 180000, 'inconnu@exemple.mg', '2027-01-14', '2027-01-16', 2, 0, $jour);
+$egal('Ylang occupé mais Vanille libre : accepté', true, ReservationModel::reserver($db, $s, $dv, $jour)['ok']);
+[$s, $dv] = demandeEtDevis($db, 1, 120000, 'inconnu@exemple.mg', '2027-01-14', '2027-01-16', 2, 0, $jour);
+$egal('Ylang 14 → 16 janvier (séjour de Rasoa) : refusé', false, ReservationModel::reserver($db, $s, $dv, $jour)['ok']);
+
+// Exception pendant l'insertion : la transaction est fermée et l'exception relancée
+$db = neuve();
+[$s, $dv] = demandeEtDevis($db, 2, 180000, 'inconnu@exemple.mg', '2027-02-10', '2027-02-13', 2, 0, $jour);
+$s['adultes'] = 0; // viole CHECK (adultes >= 1) : l'INSERT lève une exception
+$avant = nombre($db);
+$exception = false;
+try {
+    ReservationModel::reserver($db, $s, $dv, $jour);
+} catch (PDOException $e) {
+    $exception = true;
+}
+$egal('Exception relancée', true, $exception);
+$egal('Après exception : transaction fermée', false, transactionOuverte($db));
+$egal('Après exception : aucune ligne ajoutée', $avant, nombre($db));
+[$s, $dv] = demandeEtDevis($db, 2, 180000, 'inconnu@exemple.mg', '2027-02-10', '2027-02-13', 2, 0, $jour);
+$egal('Après exception : une réservation normale passe (pas de verrou oublié)', true, ReservationModel::reserver($db, $s, $dv, $jour)['ok']);
 
 printf("\n%d réussis, %d échecs\n", $ok, $ko);
 exit($ko === 0 ? 0 : 1);
