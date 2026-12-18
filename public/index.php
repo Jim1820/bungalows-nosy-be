@@ -9,7 +9,7 @@ ini_set('display_errors', '1');
 error_reporting(E_ALL);
 
 use Bungalows\Base;
-use Bungalows\controllers\DateController;
+use Bungalows\controllers\DevisController;   // remplace "use ...\DateController;"
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -58,7 +58,8 @@ function jourDuFormulaire(): string
 Flight::route('GET /', fn () => page());
 
 // Étape 1 : validation des dates (R1). Les autres contrôles viendront ensuite.
-Flight::route('POST /devis', fn () => (new DateController())->valider());
+
+Flight::route('POST /devis', fn () => (new DevisController())->devis());
 
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
 //   POST /devis          (à compléter : capacité, disponibilité, tarification...)

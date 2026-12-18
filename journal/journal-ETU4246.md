@@ -1,8 +1,8 @@
 # Journal de bord individuel
 
-**Nom et prénom :** NOM Prénom
-**Numéro étudiant :** ETU0000
-**Binôme avec :** NOM Prénom (ETU0000)
+**Nom et prénom :** RATOVONIAINA Faneva Mamisoa
+**Numéro étudiant :** ETU004246
+**Binôme avec :** RANDRIAMBOLOLONA Jimmy (ETU004068)
 
 ## Mode d'emploi
 
@@ -18,7 +18,7 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | N° | Date et heure | Niveau | Tâche réalisée | Hash du commit | Jeu d'essai vérifié | Remarque |
 |---|---|---|---|---|---|---|
 | 0 | *(exemple)* 18/12 10h50 | 1 | Contrôle de capacité (R3) | `a1b2c3d` | Vanille 2/5 : refus | Oubli de l'arrondi supérieur, corrigé |
-| 1 | | | | | | |
+| 1 |18/12 13h05 | 1 | Validation des dates | `6f7555299d4a997c808e0b4aa2e81909f25bac6c` |meme date Départ = arrivée | test avec la commade curl: curl -s -X POST localhost:8000/devis -d "id_bungalow=2&arrivee=2027-2-5&depart=2027-02-08&jour=2026-12-18&adultes=2" | grep "date valide" |
 | 2 | | | | | | |
 | 3 | | | | | | |
 
