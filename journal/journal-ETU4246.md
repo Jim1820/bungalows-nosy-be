@@ -21,7 +21,7 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 1 |18/12 13h05 | 1 | Validation des dates | `6f75552` | tests/dates.php | lecture stricte du format |
 | 2 |18/12 13h30 |1| Contrôle de capacité et d'adulte (R3, R4) | `92c6a1a`| tests/capacite.php et php tests/duree.php  | date invalide : ignorée ici, sans erreur fatale |
 | 3 |18/12 14h40 | 1 | Route `POST /devis`, affichage des refus  | `4aa3ad0`| php tests/niveau1.php | une arrivée le jour d'un départ doit être acceptée, parce que le client précédent quitte le bungalow le matin et le suivant arrive l'après-midi. Sinon, le bungalow resterait vide une nuit entière pour rien.|
-| 4 |  18/12 10h50 | 1 | Contrôle de capacité (R3) | `a1b2c3d` | Vanille 2/5 : refus | Oubli de l'arrondi supérieur, corrigé |
+| 4 |  18/12 15h15 | 2 | R5 + R6 : saison et week-end (prix d'une nuit) | `cdc82b6` | tests/tarif.php | Il couvre les bornes des saisons (14 dates), les week-ends, les 3 prix du TP (180 000, 216 000, 324 000), l'arrondi du demi vers le haut, et les sous-totaux des exemples A, B, D, E, F, G et H (par exemple A = 612 000 et F = 3 700 000).| 
 | 5 |  18/12 10h50 | 1 | Contrôle de capacité (R3) | `a1b2c3d` | Vanille 2/5 : refus | Oubli de l'arrondi supérieur, corrigé |
 
 ## Relectures croisées
