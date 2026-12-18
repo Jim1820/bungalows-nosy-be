@@ -33,8 +33,12 @@ final class DevisModel
             return $erreurs;
         }
 
-        // 3. Disponibilité : contrôlée seulement si la demande est valide.
-        return DisponibiliteModel::verifier($db, $saisie['id_bungalow'], $saisie['arrivee'], $saisie['depart']);
+        // 3. Séjour minimal et disponibilité : contrôlés seulement si la demande est valide.
+        //    Les deux refus peuvent alors s'afficher ensemble.
+        return array_merge(
+            SejourMinimalModel::verifier($saisie['arrivee'], $saisie['depart']),
+            DisponibiliteModel::verifier($db, $saisie['id_bungalow'], $saisie['arrivee'], $saisie['depart'])
+        );
     }
 
     /**
