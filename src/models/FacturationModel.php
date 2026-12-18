@@ -3,10 +3,11 @@ declare(strict_types=1);
 
 namespace Bungalows\models;
 
+use Bungalows\Dates;
 use PDO;
 
 /**
- * Remises et taxe de séjour (R8 à R11). Tous les montants sont des entiers en ariary.
+ * Remises, taxe de séjour et acompte (R8 à R12). Tous les montants sont des entiers en ariary.
  *
  * Entrée commune avec la personne A : la liste des nuits, une ligne par nuit :
  *   ['nuit' => '2027-02-04', 'prix' => 180000, 'haute' => false]
@@ -17,6 +18,8 @@ final class FacturationModel
 {
     private const TAXE_PAR_ADULTE_ET_NUIT = 2000;
     private const NUITS_TAXEES_MAX = 7;
+    private const ACOMPTE_POURCENTAGE = 30;
+    private const JOURS_ACOMPTE_TOTAL = 7;
 
     /** Pourcentage arrondi à l'ariary le plus proche (0,5 vers le haut), sans nombre à virgule. */
     public static function pourcentage(int $montant, int $pourcentage): int
@@ -84,13 +87,26 @@ final class FacturationModel
     }
 
     /**
-     * Calcul à partir des nuits : sous-total, remise (R8 à R10), net, taxe (R11) et total.
+     * R12 : 30 % du net, arrondi au millier supérieur, sans dépasser le net.
+     * Arrivée dans moins de 7 jours : le net entier.
+     */
+    public static function acompte(int $net, string $arrivee, string $jour): int
+    {
+        if (Dates::ecartJours($jour, $arrivee) < self::JOURS_ACOMPTE_TOTAL) {
+            return $net;
+        }
+        $trenteArrondiAuMillier = intdiv($net * self::ACOMPTE_POURCENTAGE + 99999, 100000) * 1000;
+        return min($net, $trenteArrondiAuMillier);
+    }
+
+    /**
+     * Calcul complet à partir des nuits (R8 à R12).
      *
      * @param array<int, array{nuit: string, prix: int, haute: bool}> $nuits
      * @return array{nb_nuits: int, sous_total: int, remise_type: string, remise_pct: int, remise: int,
-     *               net: int, taxe: int, total: int, sejours_termines: int}
+     *               net: int, taxe: int, total: int, acompte: int, sejours_termines: int}
      */
-    public static function calculer(PDO $db, array $nuits, int $adultes, string $email, string $jour): array
+    public static function calculer(PDO $db, array $nuits, int $adultes, string $email, string $arrivee, string $jour): array
     {
         $nbNuits = count($nuits);
         $sousTotal = array_sum(array_column($nuits, 'prix'));
@@ -114,6 +130,7 @@ final class FacturationModel
             'net' => $net,
             'taxe' => $taxe,
             'total' => $net + $taxe,
+            'acompte' => self::acompte($net, $arrivee, $jour),
             'sejours_termines' => $termines,
         ];
     }
