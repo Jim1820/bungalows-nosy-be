@@ -6,7 +6,7 @@ namespace Bungalows\models;
 use PDO;
 
 /**
- * Remises (R8, R9). Tous les montants sont des entiers en ariary.
+ * Remises (R8 à R10). Tous les montants sont des entiers en ariary.
  *
  * Entrée commune avec la personne A : la liste des nuits, une ligne par nuit :
  *   ['nuit' => '2027-02-04', 'prix' => 180000, 'haute' => false]
@@ -59,26 +59,49 @@ final class FacturationModel
     }
 
     /**
-     * Calcul à partir des nuits : sous-total, remise de longue durée (R8) et net.
+     * R10 : les remises ne se cumulent pas, la plus forte l'emporte, la longue durée à égalité.
+     *
+     * @return array{type: string, pourcentage: int}
+     */
+    public static function choisirRemise(int $pctDuree, int $pctFidelite): array
+    {
+        if ($pctDuree === 0 && $pctFidelite === 0) {
+            return ['type' => 'aucune', 'pourcentage' => 0];
+        }
+        if ($pctDuree >= $pctFidelite) {
+            return ['type' => 'longue durée', 'pourcentage' => $pctDuree];
+        }
+        return ['type' => 'fidélité', 'pourcentage' => $pctFidelite];
+    }
+
+    /**
+     * Calcul à partir des nuits : sous-total, remise (R8 à R10) et net.
      *
      * @param array<int, array{nuit: string, prix: int, haute: bool}> $nuits
-     * @return array{nb_nuits: int, sous_total: int, remise_type: string, remise_pct: int, remise: int, net: int}
+     * @return array{nb_nuits: int, sous_total: int, remise_type: string, remise_pct: int, remise: int,
+     *               net: int, sejours_termines: int}
      */
-    public static function calculer(array $nuits): array
+    public static function calculer(PDO $db, array $nuits, string $email, string $jour): array
     {
         $nbNuits = count($nuits);
         $sousTotal = array_sum(array_column($nuits, 'prix'));
+        $hauteSaison = in_array(true, array_column($nuits, 'haute'), true);
 
-        $pct = self::pourcentageDuree($nbNuits);
-        $remise = self::pourcentage($sousTotal, $pct);
+        $termines = self::sejoursTermines($db, $email, $jour);
+        $remise = self::choisirRemise(
+            self::pourcentageDuree($nbNuits),
+            self::pourcentageFidelite($termines, $hauteSaison)
+        );
+        $montantRemise = self::pourcentage($sousTotal, $remise['pourcentage']);
 
         return [
             'nb_nuits' => $nbNuits,
             'sous_total' => $sousTotal,
-            'remise_type' => $pct > 0 ? 'longue durée' : 'aucune',
-            'remise_pct' => $pct,
-            'remise' => $remise,
-            'net' => $sousTotal - $remise,
+            'remise_type' => $remise['type'],
+            'remise_pct' => $remise['pourcentage'],
+            'remise' => $montantRemise,
+            'net' => $sousTotal - $montantRemise,
+            'sejours_termines' => $termines,
         ];
     }
 }
