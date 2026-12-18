@@ -27,6 +27,9 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 8 | 18/12 | 2 | Non-cumul des remises (R10) | 4d2837d | Exemples C, D, D2 et E | À égalité, la longue durée l'emporte ; fidélité absente en haute saison (E) |
 | 9 | 18/12 | 2 | Taxe de séjour (R11) | 61be1d7 | Exemples F et H | Plafond de 7 nuits : 28 000 Ar pour 14 nuits ; enfants exonérés (D) |
 | 10 | 18/12 | 2 | Acompte (R12) | 2fbd53c | Exemples A, G et H | Arrondi au millier supérieur ; net entier si l'arrivée est dans moins de 7 jours |
+| 11 | 18/12 | 3 | Enregistrement d'une réservation avec acompte versé (R9) | 648ecb5 | Exemples D, D2, E ; séjour annulé ou futur non compté | Le séjour Baobab de février 2027 compte aussi dans les séjours terminés à partir du 9 février |
+| 12 | 18/12 | 3 | Réservation dans une transaction verrouillée (R15) | 4662ace | Même séjour deux fois : refus ; arrivée un jour de départ : accepté ; exception : ROLLBACK | `PDO::inTransaction()` ne voit pas un `BEGIN` lancé avec `exec()` : suivi de l'état dans le modèle |
+| 13 | 18/12 | 3 | Preuve de concurrence `concurrence.php` (R15) | 4662ace | (a) double réservation sans verrou, (b) second client refusé pendant la transaction du premier | Délai d'attente du verrou réglé à 0 pour que le refus soit immédiat |
 
 ## Relectures croisées
 
