@@ -4,7 +4,12 @@ declare(strict_types=1);
 // Lancer : php -S localhost:8000 -t public   (depuis le dossier du projet)
 require __DIR__ . '/../vendor/autoload.php';
 
+Flight::set('flight.handle_errors', false);
+ini_set('display_errors', '1');
+error_reporting(E_ALL);
+
 use Bungalows\Base;
+use Bungalows\controllers\DateController;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -52,8 +57,11 @@ function jourDuFormulaire(): string
 
 Flight::route('GET /', fn () => page());
 
+// Étape 1 : validation des dates (R1). Les autres contrôles viendront ensuite.
+Flight::route('POST /devis', fn () => (new DateController())->valider());
+
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
-//   POST /devis          calcule et affiche le devis, ou les refus
+//   POST /devis          (à compléter : capacité, disponibilité, tarification...)
 //   POST /reserver       enregistre la réservation
 //   POST /annuler/@id    annule une réservation
 
