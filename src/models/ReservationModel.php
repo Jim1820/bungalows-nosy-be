@@ -66,7 +66,7 @@ final class ReservationModel
 
         $ouverte = true; // PDO::inTransaction() ne voit pas un BEGIN lancé avec exec() : on suit l'état nous-mêmes
         try {
-            $erreurs = DisponibiliteModel::refus($db, $saisie['id_bungalow'], $saisie['arrivee'], $saisie['depart']);
+            $erreurs = DisponibiliteModel::verifier($db, $saisie['id_bungalow'], $saisie['arrivee'], $saisie['depart']);
             if ($erreurs) {
                 return ['ok' => false, 'id' => null, 'erreurs' => $erreurs];
             }
