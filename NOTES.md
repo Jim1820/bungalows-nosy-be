@@ -1,15 +1,15 @@
 # Notes du binôme
 
-**Binôme :** Prénom NOM (A) et Prénom NOM (B)
-**Groupe / classe :**
+**Binôme :** Faneva Mamisoa RATOVONIAINA (A) et Jimmy RANDRIAMBOLOLONA (B)
+**Groupe / classe :** B / S5-P18
 
 ## Répartition du travail
 
 | Niveau | Personne A | Personne B |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
+| 1 | Validation de la demande (R1, R3, R4) | Disponibilité (R2) |
+| 2 | Saisons, week-end, séjour minimal (R5 à R7) | Remises, taxe, acompte (R8 à R12) |
+| 3 | Annulation (R13, R14) | Réservation sûre (R9, R15) |
 
 ## Architecture choisie
 
