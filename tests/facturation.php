@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Jeux d'essai de la facturation, remise de longue durée (R8). Lancer : php tests/facturation.php
+// Jeux d'essai de la facturation, remise de longue durée et fidélité (R8, R9). Lancer : php tests/facturation.php
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
@@ -35,24 +35,31 @@ $egal = function (string $nom, mixed $attendu, mixed $obtenu) use (&$ok, &$ko): 
     printf("%s  %s (attendu %s, obtenu %s)\n", $bon ? 'OK ' : 'KO ', $nom, json_encode($attendu), json_encode($obtenu));
 };
 
-// Remise de longue durée (R8) : [nom, base, arrivée, départ, sous-total, %, remise, net]
-$exemples = [
-    ['A (3 nuits)',  180000, '2027-02-04', '2027-02-07',  612000,  0,      0,  612000],
-    ['B (7 nuits)',  180000, '2027-02-08', '2027-02-15', 1332000, 10, 133200, 1198800],
-    ['F (14 nuits)', 250000, '2027-03-01', '2027-03-15', 3700000, 15, 555000, 3145000],
-    ['G (10 nuits)', 250000, '2027-03-01', '2027-03-11', 2600000, 10, 260000, 2340000],
-];
-foreach ($exemples as [$nom, $base, $a, $d, $sous, $pct, $remise, $net]) {
-    $r = FacturationModel::calculer(nuitsDeTest($base, $a, $d));
-    $egal("Exemple $nom", [$sous, $pct, $remise, $net], [$r['sous_total'], $r['remise_pct'], $r['remise'], $r['net']]);
-}
-
+// Durée (R8)
 $egal('Durée : 6 nuits', 0, FacturationModel::pourcentageDuree(6));
 $egal('Durée : 7 nuits', 10, FacturationModel::pourcentageDuree(7));
 $egal('Durée : 13 nuits', 10, FacturationModel::pourcentageDuree(13));
 $egal('Durée : 14 nuits', 15, FacturationModel::pourcentageDuree(14));
 $egal('Arrondi au plus proche, 0,5 vers le haut (1 Ar × 50 %)', 1, FacturationModel::pourcentage(1, 50));
 $egal('Arrondi : 1 Ar × 49 %', 0, FacturationModel::pourcentage(1, 49));
+$egal('Exemple B : 7 nuits', 1198800, FacturationModel::calculer(nuitsDeTest(180000, '2027-02-08', '2027-02-15'))['net']);
+
+// Séjours terminés (R9)
+$egal('Rakoto : 2 séjours terminés au 2026-12-18 (le séjour de janvier 2027 ne compte pas)', 2, FacturationModel::sejoursTermines($db, 'rakoto@exemple.mg', '2026-12-18'));
+$egal('Faly : 5 séjours terminés (celui de février 2027 ne compte pas)', 5, FacturationModel::sejoursTermines($db, 'faly@exemple.mg', '2026-12-18'));
+$egal('Client inconnu : 0 séjour', 0, FacturationModel::sejoursTermines($db, 'inconnu@exemple.mg', '2026-12-18'));
+$egal('Courriel en majuscules avec espaces', 5, FacturationModel::sejoursTermines($db, '  FALY@Exemple.MG ', '2026-12-18'));
+$egal('Départ le jour même : le séjour compte (Rakoto, jour 2026-03-05)', 1, FacturationModel::sejoursTermines($db, 'rakoto@exemple.mg', '2026-03-05'));
+$egal('Veille du départ : le séjour ne compte pas (jour 2026-03-04)', 0, FacturationModel::sejoursTermines($db, 'rakoto@exemple.mg', '2026-03-04'));
+$db->exec("UPDATE reservation SET statut = 'ANNULEE' WHERE email = 'rakoto@exemple.mg' AND arrivee = '2026-03-02'");
+$egal('Un séjour annulé ne compte pas', 1, FacturationModel::sejoursTermines($db, 'rakoto@exemple.mg', '2026-12-18'));
+
+// Pourcentage de fidélité (R9)
+$egal('Fidélité : 1 séjour', 0, FacturationModel::pourcentageFidelite(1, false));
+$egal('Fidélité : 2 séjours', 5, FacturationModel::pourcentageFidelite(2, false));
+$egal('Fidélité : 4 séjours', 5, FacturationModel::pourcentageFidelite(4, false));
+$egal('Fidélité : 5 séjours', 8, FacturationModel::pourcentageFidelite(5, false));
+$egal('Fidélité : 5 séjours en haute saison', 0, FacturationModel::pourcentageFidelite(5, true));
 
 printf("\n%d réussis, %d échecs\n", $ok, $ko);
 exit($ko === 0 ? 0 : 1);

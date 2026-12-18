@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace Bungalows\models;
 
+use PDO;
+
 /**
- * Remises (R8 en cours). Tous les montants sont des entiers en ariary.
+ * Remises (R8, R9). Tous les montants sont des entiers en ariary.
  *
  * Entrée commune avec la personne A : la liste des nuits, une ligne par nuit :
  *   ['nuit' => '2027-02-04', 'prix' => 180000, 'haute' => false]
@@ -26,6 +28,34 @@ final class FacturationModel
             return 15;
         }
         return $nbNuits >= 7 ? 10 : 0;
+    }
+
+    /** R9 : 5 % dès 2 séjours terminés, 8 % dès 5. Aucune remise si une nuit est de haute saison. */
+    public static function pourcentageFidelite(int $sejoursTermines, bool $contientHauteSaison): int
+    {
+        if ($contientHauteSaison) {
+            return 0;
+        }
+        if ($sejoursTermines >= 5) {
+            return 8;
+        }
+        return $sejoursTermines >= 2 ? 5 : 0;
+    }
+
+    /**
+     * R9 : séjours terminés du client = réservations CONFIRMEE dont le départ est à la date du jour ou avant.
+     * Le courriel identifie le client, majuscules et espaces autour ignorés.
+     */
+    public static function sejoursTermines(PDO $db, string $email, string $jour): int
+    {
+        $st = $db->prepare(
+            "SELECT COUNT(*) FROM reservation
+              WHERE LOWER(TRIM(email)) = :email
+                AND statut = 'CONFIRMEE'
+                AND depart <= :jour"
+        );
+        $st->execute([':email' => strtolower(trim($email)), ':jour' => $jour]);
+        return (int) $st->fetchColumn();
     }
 
     /**
