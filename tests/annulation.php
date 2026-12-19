@@ -27,6 +27,14 @@ foreach ($paliers as [$jours, $pct]) {
     verifier("$jours jour(s) avant l'arrivée : $pct %", AnnulationModel::pourcentagePenalite($jours), $pct);
 }
 
+// Paliers de R14, doublés pour une arrivée en haute saison
+$paliersHaute = [
+    [28, 0], [27, 30], [14, 30], [13, 70], [4, 70], [3, 100], [0, 100], [-1, 100],
+];
+foreach ($paliersHaute as [$jours, $pct]) {
+    verifier("$jours jour(s) avant une arrivée en haute saison : $pct %", AnnulationModel::pourcentagePenalite($jours, true), $pct);
+}
+
 // Nombre de jours entre la date d'annulation et l'arrivée
 verifier('2026-12-27 → 2027-01-10 : 14 jours', AnnulationModel::joursAvantArrivee('2026-12-27', '2027-01-10'), 14);
 verifier('2027-01-10 → 2027-01-10 : 0 jour', AnnulationModel::joursAvantArrivee('2027-01-10', '2027-01-10'), 0);
@@ -58,6 +66,27 @@ foreach ($essais as [$date, $jours, $pct, $penalite, $remboursement, $resteDu]) 
         'remboursement' => $remboursement, 'reste_du' => $resteDu,
     ]);
 }
+
+// Jeux d'essai de l'énoncé en haute saison : Vanille, 10 → 15 août 2027
+$essaisHaute = [
+    ['2027-07-13', 28, 0,      0,      438000,      0],
+    ['2027-07-28', 13, 70, 1020600,       0,  582600],
+    ['2027-08-06',  4, 70, 1020600,       0,  582600],
+    ['2027-08-07',  3, 100,1458000,       0, 1020000],
+];
+foreach ($essaisHaute as [$date, $jours, $pct, $penalite, $remboursement, $resteDu]) {
+    $r = AnnulationModel::calculer(1458000, 438000, '2027-08-10', $date);
+    verifier("Arrivée haute saison, annulation le $date", $r, [
+        'jours' => $jours, 'pourcentage' => $pct, 'penalite' => $penalite,
+        'remboursement' => $remboursement, 'reste_du' => $resteDu,
+    ]);
+}
+
+// L'arrivée seule determine R14 : 14 juillet est moyenne, 15 juillet est haute.
+$moyenne = AnnulationModel::calculer(100000, 30000, '2027-07-14', '2027-07-01');
+$haute = AnnulationModel::calculer(100000, 30000, '2027-07-15', '2027-07-02');
+verifier('14 juillet, saison moyenne, 13 jours : 30 %', $moyenne['pourcentage'], 30);
+verifier('15 juillet, haute saison, 13 jours : 70 %', $haute['pourcentage'], 70);
 
 // Arrivée dépassée ou le jour même : 100 % du net
 $r = AnnulationModel::calculer(456000, 137000, '2027-01-10', '2027-01-10');
