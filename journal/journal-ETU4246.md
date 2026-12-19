@@ -24,6 +24,7 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 | 4 |  18/12 15h15 | 2 | R5 + R6 : saison et week-end (prix d'une nuit) | `cdc82b6` | tests/tarif.php | Il couvre les bornes des saisons (14 dates), les week-ends, les 3 prix du TP (180 000, 216 000, 324 000), l'arrondi du demi vers le haut, et les sous-totaux des exemples A, B, D, E, F, G et H (par exemple A = 612 000 et F = 3 700 000).| 
 | 5 |  18/12 15h27 | 2 | Le séjour minimal (R7) | `1ecd7a8` | tests/sejour_minimal.php |  |
 | 6 |  18/12 16h05 | 3 |  R13 et R14 : Pénalité d'annulation et arrivee En Haute Saison| `1a82b86 ` | tests/annulation.php | annulation |
+| 7 |19/12/2026 07h10|Application de R14 : seuils d’annulation doublés en haute saison|---|---|---|---|
 
 
 ## Relectures croisées

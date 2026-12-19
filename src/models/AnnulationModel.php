@@ -14,7 +14,7 @@ use Bungalows\Dates;
  *     remboursement = max(0, versé − pénalité)       reste dû = max(0, pénalité − versé)
  *
  * Tous les montants sont des entiers en ariary. La date d'annulation est un paramètre : aucun date() ici.
- * R14 (haute saison : seuils doublés) viendra à l'étape suivante : seul pourcentagePenalite() changera.
+ * R14 : si la nuit d'arrivée est en haute saison, les seuils de jours sont doublés.
  */
 final class AnnulationModel
 {
@@ -24,19 +24,23 @@ final class AnnulationModel
         return Dates::ecartJours($dateAnnulation, $arrivee);
     }
 
-    /** Pourcentage de pénalité selon le nombre de jours avant l'arrivée (tableau de R13, hors haute saison). */
-    public static function pourcentagePenalite(int $jours): int
+    /** Pourcentage de pénalité selon le nombre de jours avant l'arrivée (R13 et R14). */
+    public static function pourcentagePenalite(int $jours, bool $hauteSaison = false): int
     {
-        if ($jours >= 14) {
+        $seuilSansPenalite = $hauteSaison ? 28 : 14;
+        $seuilTrente = $hauteSaison ? 14 : 7;
+        $seuilSoixanteDix = $hauteSaison ? 4 : 2;
+
+        if ($jours >= $seuilSansPenalite) {
             return 0;
         }
-        if ($jours >= 7) {
+        if ($jours >= $seuilTrente) {
             return 30;
         }
-        if ($jours >= 2) {
+        if ($jours >= $seuilSoixanteDix) {
             return 70;
         }
-        return 100; // 0 ou 1 jour, ou arrivée dépassée (jours négatif)
+        return 100;
     }
 
     /** Pénalité en ariary : pourcentage du net, arrondi à l'ariary le plus proche (0,5 vers le haut). */
@@ -65,7 +69,8 @@ final class AnnulationModel
     public static function calculer(int $net, int $verse, string $arrivee, string $dateAnnulation): array
     {
         $jours = self::joursAvantArrivee($dateAnnulation, $arrivee);
-        $pourcentage = self::pourcentagePenalite($jours);
+        $hauteSaison = TarifModel::saison($arrivee) === TarifModel::HAUTE;
+        $pourcentage = self::pourcentagePenalite($jours, $hauteSaison);
         $penalite = self::penalite($net, $pourcentage);
 
         return [
